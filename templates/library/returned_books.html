@@ -1,0 +1,141 @@
+{% extends "library/base.html" %}
+
+{% block title %}Returned Books & Fines{% endblock %}
+{% block topbar_title %}Returned Books{% endblock %}
+{% block topbar_subtitle %}Complete return log, book condition checks, and overdue fine settlement{% endblock %}
+
+{% block content %}
+
+<section class="page-heading">
+    <div>
+        <h1>Returned Books &amp; Fines</h1>
+        <p>Audit completed library returns and settle outstanding late fees.</p>
+    </div>
+    <div class="heading-actions">
+        <a href="{% url 'export_circulation_csv' %}" class="btn btn-secondary">Export Report CSV</a>
+        <a href="{% url 'borrow_desk' %}" class="btn btn-primary">Go to Borrow Desk</a>
+    </div>
+</section>
+
+<section class="stats-container">
+    <div class="stat-card">
+        <div class="stat-card-top"><h3>Total Returned</h3></div>
+        <div class="stat-value">{{ total_closed }}</div>
+        <div class="stat-meta">Closed circulation transactions</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-card-top"><h3>On-Time Return Rate</h3></div>
+        <div class="stat-value">{{ on_time_rate }}%</div>
+        <div class="stat-meta">Returned without late fees</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-card-top"><h3>Fines Collected</h3></div>
+        <div class="stat-value">{{ lib_settings.currency_symbol }}{{ fines_collected|floatformat:2 }}</div>
+        <div class="stat-meta">Settled at circulation desk</div>
+    </div>
+    <div class="stat-card {% if fines_pending > 0 %}accent-danger{% endif %}">
+        <div class="stat-card-top"><h3>Pending Fines</h3></div>
+        <div class="stat-value">{{ lib_settings.currency_symbol }}{{ fines_pending|floatformat:2 }}</div>
+        <div class="stat-meta">Awaiting patron payment</div>
+    </div>
+</section>
+
+<section class="card">
+    <div class="pill-tabs">
+        <a href="{% url 'returned_books' %}{% if query %}?q={{ query }}{% endif %}" class="pill-tab {% if fine_filter == 'all' or not fine_filter %}active{% endif %}">All Returns</a>
+        <a href="{% url 'returned_books' %}?fine=unpaid{% if query %}&q={{ query }}{% endif %}" class="pill-tab {% if fine_filter == 'unpaid' %}active{% endif %}">Unpaid Fines</a>
+        <a href="{% url 'returned_books' %}?fine=paid{% if query %}&q={{ query }}{% endif %}" class="pill-tab {% if fine_filter == 'paid' %}active{% endif %}">Paid Fines</a>
+        <a href="{% url 'returned_books' %}?fine=on_time{% if query %}&q={{ query }}{% endif %}" class="pill-tab {% if fine_filter == 'on_time' %}active{% endif %}">On-Time Only</a>
+    </div>
+
+    <form method="GET" class="filter-bar">
+        <input type="hidden" name="fine" value="{{ fine_filter }}">
+        <input type="text" name="q" value="{{ query }}" placeholder="Search by transaction code, book title, or member name...">
+        <button type="submit" class="btn btn-forest">Search</button>
+        {% if query %}
+            <a href="{% url 'returned_books' %}?fine={{ fine_filter }}" class="btn btn-secondary">Reset</a>
+        {% endif %}
+    </form>
+
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Book &amp; Member</th>
+                    <th>Borrowed / Due</th>
+                    <th>Returned</th>
+                    <th>Condition</th>
+                    <th>Fine</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for record in records %}
+                <tr>
+                    <td><a href="{% url 'loan_receipt' record.id %}" class="code-chip">{{ record.transaction_code }}</a></td>
+                    <td>
+                        <a href="{% url 'book_detail' record.book.id %}" class="book-title-link">{{ record.book.title|truncatechars:38 }}</a>
+                        <div class="cell-sub">{{ record.member.full_name }} ({{ record.member.member_id }})</div>
+                    </td>
+                    <td>
+                        <div>{{ record.borrow_date|date:"M d, Y" }}</div>
+                        <div class="cell-sub">Due {{ record.due_date|date:"M d, Y" }}</div>
+                    </td>
+                    <td>{{ record.return_date|date:"M d, Y"|default:"—" }}</td>
+                    <td>
+                        <span class="badge badge-{{ record.condition_on_return|lower|default:'neutral' }}">
+                            {{ record.condition_on_return|default:record.status }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if record.fine_amount > 0 %}
+                            <strong>{{ lib_settings.currency_symbol }}{{ record.fine_amount|floatformat:2 }}</strong>
+                            <div style="margin-top: 3px;">
+                                {% if record.fine_paid %}
+                                    <span class="badge badge-paid">Paid</span>
+                                {% else %}
+                                    <span class="badge badge-unpaid">Unpaid</span>
+                                {% endif %}
+                            </div>
+                        {% else %}
+                            <span class="badge badge-available">On Time</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="action-buttons">
+                            {% if record.fine_amount > 0 and not record.fine_paid %}
+                                <form method="POST" action="{% url 'pay_fine' record.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-primary btn-sm">Mark Paid</button>
+                                </form>
+                            {% endif %}
+                            <a href="{% url 'loan_receipt' record.id %}" class="btn btn-soft btn-sm">Receipt</a>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="empty-message">No returned book records found for this filter.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <div class="pagination">
+        <span>Showing page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        <div class="pagination-links">
+            {% if page_obj.has_previous %}
+                <a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ query }}&fine={{ fine_filter }}">Previous</a>
+            {% endif %}
+            {% if page_obj.has_next %}
+                <a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ query }}&fine={{ fine_filter }}">Next</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</section>
+
+{% endblock %}

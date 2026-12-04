@@ -1,0 +1,182 @@
+{% extends "library/base.html" %}
+
+{% block title %}Borrow Book — Circulation Desk{% endblock %}
+{% block topbar_title %}Borrow Book{% endblock %}
+{% block topbar_subtitle %}Issue new loans, track due dates, renew, and process returns{% endblock %}
+
+{% block content %}
+
+<section class="page-heading">
+    <div>
+        <h1>Circulation Desk</h1>
+        <p>
+            Default loan period: <strong>{{ lib_settings.default_loan_days }} days</strong> ·
+            Max {{ lib_settings.max_books_per_member }} active books/member ·
+            Late fine: <strong>{{ lib_settings.currency_symbol }}{{ lib_settings.daily_fine_rate }}/day</strong>
+        </p>
+    </div>
+    <div class="heading-actions">
+        <a href="{% url 'returned_books' %}" class="btn btn-secondary">View Returned History</a>
+        <a href="{% url 'export_circulation_csv' %}" class="btn btn-soft">Export Report</a>
+    </div>
+</section>
+
+<section class="grid-borrow">
+
+    <!-- Left: Issue New Loan Form -->
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h2>Issue a Book</h2>
+                <p class="card-subtitle">Select an active patron and an available title</p>
+            </div>
+        </div>
+
+        <form method="POST">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+            <div class="alert-banner error" style="margin-bottom: 14px;">
+                {{ form.non_field_errors }}
+            </div>
+            {% endif %}
+
+            <div class="form-group">
+                <label for="{{ form.member.id_for_label }}">Member *</label>
+                {{ form.member }}
+                {% for err in form.member.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.book.id_for_label }}">Available Book *</label>
+                {{ form.book }}
+                {% for err in form.book.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.due_date.id_for_label }}">Due Date *</label>
+                {{ form.due_date }}
+                <div class="form-help">Auto-set to {{ lib_settings.default_loan_days }} days from today.</div>
+                {% for err in form.due_date.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.notes.id_for_label }}">Circulation Notes</label>
+                {{ form.notes }}
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%; padding: 12px;">
+                Confirm &amp; Issue Book
+            </button>
+        </form>
+    </div>
+
+    <!-- Right: Active Loans Table -->
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h2>Active Loans ({{ total_active }})</h2>
+                <p class="card-subtitle">Monitor due dates, renew loans, print slips, or check in returns</p>
+            </div>
+        </div>
+
+        <div class="pill-tabs">
+            <a href="{% url 'borrow_desk' %}{% if query %}?q={{ query }}{% endif %}" class="pill-tab {% if loan_filter == 'all' or not loan_filter %}active{% endif %}">
+                All Active ({{ total_active }})
+            </a>
+            <a href="{% url 'borrow_desk' %}?filter=overdue{% if query %}&q={{ query }}{% endif %}" class="pill-tab {% if loan_filter == 'overdue' %}active{% endif %}">
+                Overdue ({{ overdue_count }})
+            </a>
+            <a href="{% url 'borrow_desk' %}?filter=due_soon{% if query %}&q={{ query }}{% endif %}" class="pill-tab {% if loan_filter == 'due_soon' %}active{% endif %}">
+                Due Soon ({{ due_soon_count }})
+            </a>
+        </div>
+
+        <form method="GET" class="filter-bar">
+            <input type="hidden" name="filter" value="{{ loan_filter }}">
+            <input type="text" name="q" value="{{ query }}" placeholder="Search by transaction code, book title, or member name...">
+            <button type="submit" class="btn btn-forest">Search</button>
+            {% if query %}
+                <a href="{% url 'borrow_desk' %}?filter={{ loan_filter }}" class="btn btn-secondary">Clear</a>
+            {% endif %}
+        </form>
+
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Book &amp; Member</th>
+                        <th>Due Date</th>
+                        <th>Status / Fine</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for loan in active_loans %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'loan_receipt' loan.id %}" class="code-chip" title="View Printable Slip">{{ loan.transaction_code }}</a>
+                        </td>
+                        <td>
+                            <a href="{% url 'book_detail' loan.book.id %}" class="book-title-link">{{ loan.book.title|truncatechars:36 }}</a>
+                            <div class="cell-sub">
+                                <a href="{% url 'member_detail' loan.member.id %}">{{ loan.member.full_name }}</a>
+                                ({{ loan.member.member_id }})
+                            </div>
+                        </td>
+                        <td>
+                            <div>{{ loan.due_date|date:"M d, Y" }}</div>
+                            <div class="cell-sub">Borrowed {{ loan.borrow_date|date:"M d" }}</div>
+                        </td>
+                        <td>
+                            {% if loan.is_overdue %}
+                                <span class="badge badge-overdue">{{ loan.days_overdue }}d Overdue</span>
+                                <div class="cell-sub" style="color: var(--lf-danger); font-weight: 600;">
+                                    Est. {{ lib_settings.currency_symbol }}{{ loan.calculate_current_fine|floatformat:2 }}
+                                </div>
+                            {% elif loan.is_due_soon %}
+                                <span class="badge badge-due-soon">Due in {{ loan.days_remaining }}d</span>
+                            {% else %}
+                                <span class="badge badge-available">{{ loan.days_remaining }}d left</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="action-buttons">
+                                <button
+                                    type="button"
+                                    class="btn btn-primary btn-sm"
+                                    data-return-url="{% url 'return_loan' loan.id %}"
+                                    data-book-title="{{ loan.book.title }}"
+                                    data-member-name="{{ loan.member.full_name }}"
+                                    data-fine-amount="{{ loan.calculate_current_fine }}"
+                                    data-currency="{{ lib_settings.currency_symbol }}"
+                                    data-next-url="{% url 'borrow_desk' %}"
+                                >Return</button>
+
+                                <form method="POST" action="{% url 'renew_loan' loan.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-secondary btn-sm" title="Extend due date by {{ lib_settings.renewal_days }} days">
+                                        +{{ lib_settings.renewal_days }}d
+                                    </button>
+                                </form>
+
+                                <a href="{% url 'loan_receipt' loan.id %}" class="btn btn-soft btn-sm">Slip</a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="empty-message">
+                            No active loans match this filter. Issue a book using the desk form on the left.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</section>
+
+{% endblock %}

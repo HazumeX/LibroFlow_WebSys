@@ -1,0 +1,77 @@
+{% extends "library/base.html" %}
+
+{% block title %}{% if is_edit %}Edit Member{% else %}Add New Member{% endif %}{% endblock %}
+{% block topbar_title %}{% if is_edit %}Edit Member{% else %}Register Member{% endif %}{% endblock %}
+{% block topbar_subtitle %}{% if is_edit %}Update patron contact and membership details{% else %}Add a new library patron to LIBRO FLOW{% endif %}{% endblock %}
+
+{% block content %}
+
+<section class="page-heading">
+    <div>
+        <h1>{% if is_edit %}Edit Member Profile{% else %}Add New Member{% endif %}</h1>
+        <p>{% if is_edit %}Updating details for {{ member.full_name }}.{% else %}Register a new student, faculty, or staff member in the library.{% endif %}</p>
+    </div>
+    <a href="{% url 'members' %}" class="btn btn-secondary">&larr; Back to Members</a>
+</section>
+
+<section class="form-card">
+    <form method="POST">
+        {% csrf_token %}
+
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label for="{{ form.member_id.id_for_label }}">Member ID *</label>
+                {{ form.member_id }}
+                {% for err in form.member_id.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.full_name.id_for_label }}">Full Name *</label>
+                {{ form.full_name }}
+                {% for err in form.full_name.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.email.id_for_label }}">Email Address *</label>
+                {{ form.email }}
+                {% for err in form.email.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.phone.id_for_label }}">Phone Number *</label>
+                {{ form.phone }}
+                {% for err in form.phone.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.member_type.id_for_label }}">Member Type</label>
+                {{ form.member_type }}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.department.id_for_label }}">Department / Course</label>
+                {{ form.department }}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.status.id_for_label }}">Account Status</label>
+                {{ form.status }}
+            </div>
+
+            <div class="form-group span-2">
+                <label for="{{ form.address.id_for_label }}">Complete Address *</label>
+                {{ form.address }}
+                {% for err in form.address.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <a href="{% url 'members' %}" class="btn btn-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary">
+                {% if is_edit %}Update Member{% else %}Save Member{% endif %}
+            </button>
+        </div>
+    </form>
+</section>
+
+{% endblock %}

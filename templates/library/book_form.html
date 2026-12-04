@@ -1,0 +1,113 @@
+{% extends "library/base.html" %}
+
+{% block title %}{% if is_edit %}Edit Book{% else %}Add New Book{% endif %}{% endblock %}
+{% block topbar_title %}{% if is_edit %}Edit Book{% else %}Add New Book{% endif %}{% endblock %}
+{% block topbar_subtitle %}{% if is_edit %}Update catalog details and copy counts{% else %}Catalog a new title into LIBRO FLOW{% endif %}{% endblock %}
+
+{% block content %}
+
+<section class="page-heading">
+    <div>
+        <h1>{% if is_edit %}Edit Book Information{% else %}Book Information{% endif %}</h1>
+        <p>{% if is_edit %}Modify the metadata for {{ book.title }}.{% else %}Enter complete details for the new library book below.{% endif %}</p>
+    </div>
+    <a href="{% url 'books' %}" class="btn btn-secondary">&larr; Back to Books</a>
+</section>
+
+<section class="form-card">
+    <form method="POST" enctype="multipart/form-data">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert-banner error" style="margin-bottom: 18px;">
+            {{ form.non_field_errors }}
+        </div>
+        {% endif %}
+
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label for="{{ form.book_id.id_for_label }}">Book ID *</label>
+                {{ form.book_id }}
+                {% for err in form.book_id.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.isbn.id_for_label }}">ISBN</label>
+                {{ form.isbn }}
+                {% for err in form.isbn.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="form-group span-2">
+                <label for="{{ form.title.id_for_label }}">Book Title *</label>
+                {{ form.title }}
+                {% for err in form.title.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.author.id_for_label }}">Author *</label>
+                {{ form.author }}
+                {% for err in form.author.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.category.id_for_label }}">Category *</label>
+                {{ form.category }}
+                {% for err in form.category.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.publisher.id_for_label }}">Publisher</label>
+                {{ form.publisher }}
+                {% for err in form.publisher.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.publication_year.id_for_label }}">Publication Year</label>
+                {{ form.publication_year }}
+                {% for err in form.publication_year.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.shelf_location.id_for_label }}">Shelf Location</label>
+                {{ form.shelf_location }}
+                {% for err in form.shelf_location.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.total_copies.id_for_label }}">Total Copies *</label>
+                {{ form.total_copies }}
+                {% if form.total_copies.help_text %}
+                    <div class="form-help">{{ form.total_copies.help_text }}</div>
+                {% endif %}
+                {% for err in form.total_copies.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.cover_color.id_for_label }}">Spine / Card Color</label>
+                {{ form.cover_color }}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.cover_image.id_for_label }}">Cover Image (Optional)</label>
+                {{ form.cover_image }}
+                {% if is_edit and book.cover_image %}
+                    <div class="form-help">Current file: {{ book.cover_image.name }}</div>
+                {% endif %}
+            </div>
+
+            <div class="form-group span-2">
+                <label for="{{ form.description.id_for_label }}">Description / Notes</label>
+                {{ form.description }}
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <a href="{% url 'books' %}" class="btn btn-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary">
+                {% if is_edit %}Update Book{% else %}Save Book{% endif %}
+            </button>
+        </div>
+    </form>
+</section>
+
+{% endblock %}

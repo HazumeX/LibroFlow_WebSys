@@ -1,0 +1,238 @@
+{% extends "library/base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+{% block topbar_title %}Dashboard Overview{% endblock %}
+{% block topbar_subtitle %}Welcome back to LIBRO FLOW — real-time library circulation & inventory{% endblock %}
+
+{% block content %}
+
+<section class="page-heading">
+    <div>
+        <h1>Welcome Back, {{ request.user.first_name|default:request.user.username }}!</h1>
+        <p>Here is today's live summary of your library catalog, members, and active circulation.</p>
+    </div>
+    <div class="heading-actions">
+        <a href="{% url 'borrow_desk' %}" class="btn btn-primary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Issue Book
+        </a>
+        <a href="{% url 'add_book' %}" class="btn btn-secondary">+ Add Book</a>
+        <a href="{% url 'add_member' %}" class="btn btn-secondary">+ Add Member</a>
+    </div>
+</section>
+
+<!-- Live Summary KPI Cards -->
+<section class="stats-container">
+    <a href="{% url 'books' %}" class="stat-card">
+        <div class="stat-card-top">
+            <h3>Total Books</h3>
+            <div class="stat-icon">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            </div>
+        </div>
+        <div class="stat-value">{{ total_titles }}</div>
+        <div class="stat-meta">
+            <span><strong>{{ available_copies }}</strong> of {{ total_copies }} copies available</span>
+        </div>
+    </a>
+
+    <a href="{% url 'members' %}" class="stat-card">
+        <div class="stat-card-top">
+            <h3>Total Members</h3>
+            <div class="stat-icon">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </div>
+        </div>
+        <div class="stat-value">{{ total_members }}</div>
+        <div class="stat-meta">
+            <span><strong>{{ active_members }}</strong> active patrons registered</span>
+        </div>
+    </a>
+
+    <a href="{% url 'borrow_desk' %}" class="stat-card {% if overdue_count > 0 %}accent-danger{% endif %}">
+        <div class="stat-card-top">
+            <h3>Borrowed Books</h3>
+            <div class="stat-icon">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+            </div>
+        </div>
+        <div class="stat-value">{{ borrowed_count }}</div>
+        <div class="stat-meta">
+            {% if overdue_count > 0 %}
+                <span class="badge badge-overdue">{{ overdue_count }} Overdue</span>
+            {% else %}
+                <span>All active loans on schedule</span>
+            {% endif %}
+        </div>
+    </a>
+
+    <a href="{% url 'returned_books' %}" class="stat-card {% if unpaid_fines > 0 %}accent-warning{% endif %}">
+        <div class="stat-card-top">
+            <h3>Returned Books</h3>
+            <div class="stat-icon">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+            </div>
+        </div>
+        <div class="stat-value">{{ returned_count }}</div>
+        <div class="stat-meta">
+            <span>Fines collected: <strong>{{ lib_settings.currency_symbol }}{{ fines_collected|floatformat:2 }}</strong></span>
+        </div>
+    </a>
+</section>
+
+<!-- Visual Analytics Row -->
+<section class="grid-2">
+    <!-- 7-Day Circulation Chart -->
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h2>7-Day Circulation Activity</h2>
+                <p class="card-subtitle">Daily books issued vs. returned over the past week</p>
+            </div>
+            <a href="{% url 'export_circulation_csv' %}" class="btn btn-soft btn-sm">Export CSV</a>
+        </div>
+
+        <div class="trend-chart">
+            {% for day in trend_days %}
+            <div class="trend-col" title="{{ day.date_short }}: {{ day.borrows }} borrowed, {{ day.returns }} returned">
+                <div class="trend-bars">
+                    <div class="trend-bar borrow" style="height: {{ day.borrow_pct }}%;"></div>
+                    <div class="trend-bar returned" style="height: {{ day.return_pct }}%;"></div>
+                </div>
+                <span class="trend-label">{{ day.label }}</span>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="chart-legend">
+            <span><span class="legend-dot" style="background: var(--lf-forest);"></span>Books Issued</span>
+            <span><span class="legend-dot" style="background: #52b788;"></span>Books Returned</span>
+        </div>
+    </div>
+
+    <!-- Catalog Distribution by Category -->
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h2>Collection by Category</h2>
+                <p class="card-subtitle">Distribution of catalog titles and copies across shelves</p>
+            </div>
+            <a href="{% url 'categories' %}" class="btn btn-soft btn-sm">Manage</a>
+        </div>
+
+        <div class="bar-list">
+            {% for item in category_breakdown %}
+            <div>
+                <div class="bar-item-head">
+                    <span class="bar-item-name">{{ item.name }}</span>
+                    <span class="bar-item-val">{{ item.titles }} title{{ item.titles|pluralize }} · {{ item.copies }} copies</span>
+                </div>
+                <div class="bar-track">
+                    <div class="bar-fill" style="width: {{ item.percent }}%;"></div>
+                </div>
+            </div>
+            {% empty %}
+            <p class="empty-message">Add books to see category distribution.</p>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<!-- Actionable Watchlist + Activity Feed -->
+<section class="grid-asymmetric">
+    <!-- Overdue & Due Soon Watchlist -->
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h2>Overdue &amp; Due Soon Watchlist</h2>
+                <p class="card-subtitle">Loans requiring immediate follow-up or return processing</p>
+            </div>
+            <a href="{% url 'borrow_desk' %}?filter=overdue" class="btn btn-soft btn-sm">View Desk</a>
+        </div>
+
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Book &amp; Member</th>
+                        <th>Due Date</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for loan in watchlist %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'book_detail' loan.book.id %}" class="book-title-link">{{ loan.book.title|truncatechars:34 }}</a>
+                            <div class="cell-sub">{{ loan.member.full_name }} · {{ loan.transaction_code }}</div>
+                        </td>
+                        <td>{{ loan.due_date|date:"M d, Y" }}</td>
+                        <td>
+                            {% if loan.is_overdue %}
+                                <span class="badge badge-overdue">{{ loan.days_overdue }}d overdue</span>
+                            {% else %}
+                                <span class="badge badge-due-soon">Due in {{ loan.days_remaining }}d</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="action-buttons">
+                                <button
+                                    type="button"
+                                    class="btn btn-primary btn-sm"
+                                    data-return-url="{% url 'return_loan' loan.id %}"
+                                    data-book-title="{{ loan.book.title }}"
+                                    data-member-name="{{ loan.member.full_name }}"
+                                    data-fine-amount="{{ loan.calculate_current_fine }}"
+                                    data-currency="{{ lib_settings.currency_symbol }}"
+                                    data-next-url="{% url 'dashboard' %}"
+                                >Return</button>
+                                <form method="POST" action="{% url 'renew_loan' loan.id %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="{% url 'dashboard' %}">
+                                    <button type="submit" class="btn btn-secondary btn-sm">Renew</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="empty-message">
+                            No overdue or imminent loans. Everything is flowing smoothly!
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Recent Activity Feed -->
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h2>Recent Library Activity</h2>
+                <p class="card-subtitle">Latest circulation &amp; catalog updates</p>
+            </div>
+        </div>
+
+        <div class="activity-list">
+            {% for act in recent_activities %}
+            <div class="activity-item">
+                <span class="activity-dot {{ act.action_type }}"></span>
+                <div>
+                    <div class="activity-desc">{{ act.description }}</div>
+                    <div class="activity-time">
+                        {{ act.created_at|timesince }} ago
+                        {% if act.actor %} · by {{ act.actor.username }}{% endif %}
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+            <p class="empty-message">Library activity will appear here as actions occur.</p>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+{% endblock %}

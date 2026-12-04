@@ -1,0 +1,132 @@
+{% extends "library/base.html" %}
+
+{% block title %}{{ book.title }}{% endblock %}
+{% block topbar_title %}Book Details{% endblock %}
+{% block topbar_subtitle %}{{ book.book_id }} · {{ book.category.name }}{% endblock %}
+
+{% block content %}
+
+<section class="page-heading">
+    <div>
+        <span class="code-chip" style="margin-bottom: 8px;">{{ book.book_id }}</span>
+        <h1>{{ book.title }}</h1>
+        <p>by {{ book.author }}</p>
+    </div>
+    <div class="heading-actions">
+        <a href="{% url 'books' %}" class="btn btn-secondary">&larr; All Books</a>
+        {% if book.available_copies > 0 %}
+            <a href="{% url 'borrow_desk' %}?book={{ book.id }}" class="btn btn-primary">Issue This Book</a>
+        {% endif %}
+        <a href="{% url 'edit_book' book.id %}" class="btn btn-soft">Edit Details</a>
+    </div>
+</section>
+
+<section class="card" style="margin-bottom: 24px;">
+    <div class="detail-hero">
+        <div class="book-cover-large" style="background: {{ book.cover_color }};">
+            {% if book.cover_image %}
+                <img src="{{ book.cover_image.url }}" alt="{{ book.title }}">
+            {% else %}
+                <span style="font-size: 11px; letter-spacing: 1px; opacity: 0.85;">{{ book.category.name|upper }}</span>
+                <div>
+                    <div style="font-size: 16px; font-weight: 800; line-height: 1.25;">{{ book.title|truncatechars:42 }}</div>
+                    <div style="font-size: 11.5px; margin-top: 6px; opacity: 0.85;">{{ book.author }}</div>
+                </div>
+                <span style="font-size: 11px; font-family: 'JetBrains Mono', monospace; opacity: 0.8;">{{ book.book_id }}</span>
+            {% endif %}
+        </div>
+
+        <div>
+            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap;">
+                <span class="badge badge-{{ book.status_css }}">{{ book.availability_status }}</span>
+                <span class="badge badge-neutral">{{ book.category.name }}</span>
+                {% if book.shelf_location %}
+                    <span class="badge badge-info">{{ book.shelf_location }}</span>
+                {% endif %}
+            </div>
+
+            <p style="font-size: 14.5px; color: var(--lf-ink-soft); line-height: 1.7;">
+                {{ book.description|default:"No synopsis provided for this title yet." }}
+            </p>
+
+            <div class="meta-grid">
+                <div class="meta-item">
+                    <label>Availability</label>
+                    <span>{{ book.available_copies }} / {{ book.total_copies }} Copies Ready</span>
+                </div>
+                <div class="meta-item">
+                    <label>Currently Borrowed</label>
+                    <span>{{ book.borrowed_copies }} Copy/Copies</span>
+                </div>
+                <div class="meta-item">
+                    <label>ISBN</label>
+                    <span class="mono">{{ book.isbn|default:"Not recorded" }}</span>
+                </div>
+                <div class="meta-item">
+                    <label>Publisher</label>
+                    <span>{{ book.publisher|default:"—" }}</span>
+                </div>
+                <div class="meta-item">
+                    <label>Publication Year</label>
+                    <span>{{ book.publication_year|default:"—" }}</span>
+                </div>
+                <div class="meta-item">
+                    <label>Shelf Section</label>
+                    <span>{{ book.shelf_location|default:book.category.shelf_section|default:"—" }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h2>Circulation History</h2>
+            <p class="card-subtitle">All recorded borrow &amp; return transactions for this book</p>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>Transaction</th>
+                    <th>Member</th>
+                    <th>Borrow Date</th>
+                    <th>Due Date</th>
+                    <th>Return Date</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for loan in loan_history %}
+                <tr>
+                    <td><a href="{% url 'loan_receipt' loan.id %}" class="code-chip">{{ loan.transaction_code }}</a></td>
+                    <td><a href="{% url 'member_detail' loan.member.id %}" class="book-title-link">{{ loan.member.full_name }}</a></td>
+                    <td>{{ loan.borrow_date|date:"M d, Y" }}</td>
+                    <td>{{ loan.due_date|date:"M d, Y" }}</td>
+                    <td>{{ loan.return_date|date:"M d, Y"|default:"—" }}</td>
+                    <td>
+                        {% if loan.is_overdue %}
+                            <span class="badge badge-overdue">Overdue ({{ loan.days_overdue }}d)</span>
+                        {% elif loan.status == 'Borrowed' %}
+                            <span class="badge badge-info">Borrowed</span>
+                        {% elif loan.status == 'Lost' %}
+                            <span class="badge badge-lost">Lost</span>
+                        {% else %}
+                            <span class="badge badge-available">Returned ({{ loan.condition_on_return }})</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="empty-message">This book has not been borrowed yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{% endblock %}

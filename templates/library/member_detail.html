@@ -1,0 +1,162 @@
+{% extends "library/base.html" %}
+
+{% block title %}{{ member.full_name }}{% endblock %}
+{% block topbar_title %}Member Profile{% endblock %}
+{% block topbar_subtitle %}{{ member.member_id }} · {{ member.member_type }}{% endblock %}
+
+{% block content %}
+
+<section class="page-heading">
+    <div style="display: flex; align-items: center; gap: 16px;">
+        <span class="member-avatar" style="width: 56px; height: 56px; font-size: 20px;">{{ member.initials }}</span>
+        <div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <h1>{{ member.full_name }}</h1>
+                <span class="badge badge-{{ member.status|lower }}">{{ member.status }}</span>
+            </div>
+            <p>{{ member.member_id }} · {{ member.member_type }}{% if member.department %} · {{ member.department }}{% endif %}</p>
+        </div>
+    </div>
+    <div class="heading-actions">
+        <a href="{% url 'members' %}" class="btn btn-secondary">&larr; All Members</a>
+        {% if member.status == 'Active' %}
+            <a href="{% url 'borrow_desk' %}?member={{ member.id }}" class="btn btn-primary">Issue Book</a>
+        {% endif %}
+        <a href="{% url 'edit_member' member.id %}" class="btn btn-soft">Edit Profile</a>
+    </div>
+</section>
+
+<section class="stats-container" style="grid-template-columns: repeat(3, 1fr);">
+    <div class="stat-card">
+        <div class="stat-card-top"><h3>Active Loans</h3></div>
+        <div class="stat-value">{{ member.active_loans_count }}</div>
+        <div class="stat-meta">Limit: {{ lib_settings.max_books_per_member }} books</div>
+    </div>
+    <div class="stat-card {% if member.overdue_loans_count > 0 %}accent-danger{% endif %}">
+        <div class="stat-card-top"><h3>Overdue Items</h3></div>
+        <div class="stat-value">{{ member.overdue_loans_count }}</div>
+        <div class="stat-meta">Currently past due date</div>
+    </div>
+    <div class="stat-card {% if member.unpaid_fines_total > 0 %}accent-warning{% endif %}">
+        <div class="stat-card-top"><h3>Unpaid Fines</h3></div>
+        <div class="stat-value">{{ lib_settings.currency_symbol }}{{ member.unpaid_fines_total|floatformat:2 }}</div>
+        <div class="stat-meta">Outstanding balance</div>
+    </div>
+</section>
+
+<section class="card" style="margin-bottom: 24px;">
+    <div class="meta-grid" style="margin-top: 0; padding-top: 0; border-top: none;">
+        <div class="meta-item"><label>Email</label><span>{{ member.email }}</span></div>
+        <div class="meta-item"><label>Phone</label><span>{{ member.phone }}</span></div>
+        <div class="meta-item"><label>Joined Date</label><span>{{ member.joined_at|date:"M d, Y" }}</span></div>
+        <div class="meta-item" style="grid-column: span 3;"><label>Address</label><span>{{ member.address }}</span></div>
+    </div>
+</section>
+
+<section class="card" style="margin-bottom: 24px;">
+    <div class="card-header">
+        <div>
+            <h2>Currently Borrowed Books ({{ active_loans|length }})</h2>
+            <p class="card-subtitle">Active loans assigned to {{ member.full_name }}</p>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>Transaction</th>
+                    <th>Book</th>
+                    <th>Borrow Date</th>
+                    <th>Due Date</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for loan in active_loans %}
+                <tr>
+                    <td><a href="{% url 'loan_receipt' loan.id %}" class="code-chip">{{ loan.transaction_code }}</a></td>
+                    <td><a href="{% url 'book_detail' loan.book.id %}" class="book-title-link">{{ loan.book.title }}</a></td>
+                    <td>{{ loan.borrow_date|date:"M d, Y" }}</td>
+                    <td>{{ loan.due_date|date:"M d, Y" }}</td>
+                    <td>
+                        {% if loan.is_overdue %}
+                            <span class="badge badge-overdue">{{ loan.days_overdue }}d overdue</span>
+                        {% else %}
+                            <span class="badge badge-available">Active</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <button
+                            type="button"
+                            class="btn btn-primary btn-sm"
+                            data-return-url="{% url 'return_loan' loan.id %}"
+                            data-book-title="{{ loan.book.title }}"
+                            data-member-name="{{ member.full_name }}"
+                            data-fine-amount="{{ loan.calculate_current_fine }}"
+                            data-currency="{{ lib_settings.currency_symbol }}"
+                            data-next-url="{% url 'member_detail' member.id %}"
+                        >Return Book</button>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="empty-message">No books currently borrowed.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h2>Past Borrowing History</h2>
+            <p class="card-subtitle">Completed returns and fine records</p>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>Transaction</th>
+                    <th>Book</th>
+                    <th>Borrowed</th>
+                    <th>Returned</th>
+                    <th>Condition</th>
+                    <th>Fine</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for loan in past_loans %}
+                <tr>
+                    <td><a href="{% url 'loan_receipt' loan.id %}" class="code-chip">{{ loan.transaction_code }}</a></td>
+                    <td>{{ loan.book.title }}</td>
+                    <td>{{ loan.borrow_date|date:"M d, Y" }}</td>
+                    <td>{{ loan.return_date|date:"M d, Y"|default:"—" }}</td>
+                    <td><span class="badge badge-{{ loan.condition_on_return|lower|default:'neutral' }}">{{ loan.condition_on_return|default:loan.status }}</span></td>
+                    <td>
+                        {% if loan.fine_amount > 0 %}
+                            {{ lib_settings.currency_symbol }}{{ loan.fine_amount|floatformat:2 }}
+                            {% if loan.fine_paid %}
+                                <span class="badge badge-paid">Paid</span>
+                            {% else %}
+                                <span class="badge badge-unpaid">Unpaid</span>
+                            {% endif %}
+                        {% else %}
+                            <span style="color: var(--lf-muted);">None</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="empty-message">No completed loan history yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends "library/base.html" %}
+
+{% block title %}Circulation Slip {{ record.transaction_code }}{% endblock %}
+{% block topbar_title %}Circulation Receipt{% endblock %}
+{% block topbar_subtitle %}Printable loan & return verification slip{% endblock %}
+
+{% block content %}
+
+<div class="receipt-wrapper">
+    <div class="page-heading no-print">
+        <div>
+            <h1>Circulation Slip</h1>
+            <p>Transaction {{ record.transaction_code }}</p>
+        </div>
+        <div class="heading-actions">
+            <a href="{% url 'borrow_desk' %}" class="btn btn-secondary">&larr; Back to Desk</a>
+            <button type="button" class="btn btn-primary" onclick="window.print()">Print Receipt</button>
+        </div>
+    </div>
+
+    <div class="receipt-card">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; padding-bottom: 18px; border-bottom: 2px solid var(--lf-mint-soft);">
+            <div>
+                <h2 style="color: var(--lf-forest); font-size: 22px; font-weight: 800; letter-spacing: 1px;">LIBRO FLOW</h2>
+                <p style="font-size: 13px; color: var(--lf-muted);">{{ lib_settings.library_name }}</p>
+            </div>
+            <div style="text-align: right;">
+                <span class="code-chip">{{ record.transaction_code }}</span>
+                <div style="margin-top: 6px;">
+                    {% if record.is_overdue %}
+                        <span class="badge badge-overdue">Overdue</span>
+                    {% elif record.status == 'Borrowed' %}
+                        <span class="badge badge-info">Active Loan</span>
+                    {% else %}
+                        <span class="badge badge-available">{{ record.status }}</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="receipt-row"><span>Member Name</span><span>{{ record.member.full_name }}</span></div>
+        <div class="receipt-row"><span>Member ID</span><span class="mono">{{ record.member.member_id }}</span></div>
+        <div class="receipt-row"><span>Role / Department</span><span>{{ record.member.member_type }}{% if record.member.department %} · {{ record.member.department }}{% endif %}</span></div>
+        <div class="receipt-row"><span>Book Title</span><span>{{ record.book.title }}</span></div>
+        <div class="receipt-row"><span>Book ID</span><span class="mono">{{ record.book.book_id }}</span></div>
+        <div class="receipt-row"><span>Author</span><span>{{ record.book.author }}</span></div>
+        <div class="receipt-row"><span>Shelf Location</span><span>{{ record.book.shelf_location|default:record.book.category.name }}</span></div>
+        <div class="receipt-row"><span>Borrow Date</span><span>{{ record.borrow_date|date:"F d, Y" }}</span></div>
+        <div class="receipt-row"><span>Due Date</span><span>{{ record.due_date|date:"F d, Y" }}</span></div>
+        {% if record.return_date %}
+            <div class="receipt-row"><span>Return Date</span><span>{{ record.return_date|date:"F d, Y" }}</span></div>
+            <div class="receipt-row"><span>Return Condition</span><span>{{ record.condition_on_return }}</span></div>
+        {% endif %}
+        <div class="receipt-row"><span>Renewals Used</span><span>{{ record.renewals_count }}</span></div>
+        <div class="receipt-row">
+            <span>Fine Amount</span>
+            <span>
+                {% if record.fine_amount > 0 %}
+                    {{ lib_settings.currency_symbol }}{{ record.fine_amount|floatformat:2 }}
+                    ({% if record.fine_paid %}Paid{% else %}Unpaid{% endif %})
+                {% else %}
+                    {{ lib_settings.currency_symbol }}0.00
+                {% endif %}
+            </span>
+        </div>
+        <div class="receipt-row"><span>Processed By</span><span>{{ record.issued_by.get_full_name|default:record.issued_by.username|default:"System" }}</span></div>
+
+        {% if record.notes %}
+        <div style="margin-top: 18px; padding: 12px 14px; background: var(--lf-bg); border-radius: 8px; font-size: 13px; color: var(--lf-ink-soft);">
+            <strong>Notes:</strong> {{ record.notes }}
+        </div>
+        {% endif %}
+
+        <p style="text-align: center; margin-top: 24px; font-size: 12px; color: var(--lf-subtle);">
+            Please return borrowed items on or before the due date to avoid late fees ({{ lib_settings.currency_symbol }}{{ lib_settings.daily_fine_rate }}/day).
+        </p>
+    </div>
+</div>
+
+{% endblock %}

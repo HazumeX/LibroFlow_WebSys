@@ -1,0 +1,156 @@
+{% extends "library/base.html" %}
+
+{% block title %}Books Management{% endblock %}
+{% block topbar_title %}Books Management{% endblock %}
+{% block topbar_subtitle %}Catalog, track inventory, and manage book copies{% endblock %}
+
+{% block content %}
+
+<section class="page-heading">
+    <div>
+        <h1>Books Catalog</h1>
+        <p>
+            <strong>{{ summary.total_titles|default:0 }}</strong> titles ·
+            <strong>{{ summary.available_copies|default:0 }}</strong> of {{ summary.total_copies|default:0 }} copies available
+        </p>
+    </div>
+    <div class="heading-actions">
+        <a href="{% url 'export_books_csv' %}" class="btn btn-secondary">Export CSV</a>
+        <a href="{% url 'categories' %}" class="btn btn-soft">Categories</a>
+        <a href="{% url 'add_book' %}" class="btn btn-primary">+ Add New Book</a>
+    </div>
+</section>
+
+<section class="card">
+    <form method="GET" class="filter-bar">
+        <input
+            type="text"
+            name="q"
+            value="{{ query }}"
+            placeholder="Search by Book ID, ISBN, title, author, or shelf..."
+        >
+
+        <select name="category">
+            <option value="">All Categories</option>
+            {% for cat in categories %}
+                <option value="{{ cat.id }}" {% if selected_category == cat.id|stringformat:"s" %}selected{% endif %}>
+                    {{ cat.name }}
+                </option>
+            {% endfor %}
+        </select>
+
+        <select name="status">
+            <option value="">All Status</option>
+            <option value="available" {% if selected_status == "available" %}selected{% endif %}>Available</option>
+            <option value="low" {% if selected_status == "low" %}selected{% endif %}>Low Stock</option>
+            <option value="unavailable" {% if selected_status == "unavailable" %}selected{% endif %}>Unavailable</option>
+        </select>
+
+        <select name="sort">
+            <option value="newest" {% if selected_sort == "newest" %}selected{% endif %}>Newest First</option>
+            <option value="title" {% if selected_sort == "title" %}selected{% endif %}>Title (A–Z)</option>
+            <option value="author" {% if selected_sort == "author" %}selected{% endif %}>Author (A–Z)</option>
+            <option value="available" {% if selected_sort == "available" %}selected{% endif %}>Most Available</option>
+            <option value="book_id" {% if selected_sort == "book_id" %}selected{% endif %}>Book ID</option>
+        </select>
+
+        <button type="submit" class="btn btn-forest">Filter</button>
+        {% if query or selected_category or selected_status or selected_sort != 'newest' %}
+            <a href="{% url 'books' %}" class="btn btn-secondary">Reset</a>
+        {% endif %}
+    </form>
+
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>Book ID</th>
+                    <th>Book Title &amp; Author</th>
+                    <th>Category</th>
+                    <th>Shelf</th>
+                    <th>Copies</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for book in books %}
+                <tr>
+                    <td><span class="code-chip">{{ book.book_id }}</span></td>
+                    <td>
+                        <div class="book-cell">
+                            <div class="book-thumb" style="background: {{ book.cover_color }};">
+                                {% if book.cover_image %}
+                                    <img src="{{ book.cover_image.url }}" alt="{{ book.title }}">
+                                {% else %}
+                                    {{ book.category.code|slice:":3" }}
+                                {% endif %}
+                            </div>
+                            <div>
+                                <a href="{% url 'book_detail' book.id %}" class="book-title-link">{{ book.title }}</a>
+                                <div class="cell-sub">
+                                    {{ book.author }}{% if book.publication_year %} · {{ book.publication_year }}{% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                    <td><span class="badge badge-neutral">{{ book.category.name }}</span></td>
+                    <td>{{ book.shelf_location|default:"—" }}</td>
+                    <td>
+                        <strong>{{ book.available_copies }}</strong>
+                        <span style="color: var(--lf-muted);">/ {{ book.total_copies }}</span>
+                    </td>
+                    <td>
+                        <span class="badge badge-{{ book.status_css }}">{{ book.availability_status }}</span>
+                    </td>
+                    <td>
+                        <div class="action-buttons">
+                            {% if book.available_copies > 0 %}
+                                <a href="{% url 'borrow_desk' %}?book={{ book.id }}" class="btn btn-soft btn-sm">Lend</a>
+                            {% endif %}
+                            <a href="{% url 'edit_book' book.id %}" class="btn btn-primary btn-sm">Edit</a>
+                            <button
+                                type="button"
+                                class="btn btn-danger-soft btn-sm"
+                                data-delete-url="{% url 'delete_book' book.id %}"
+                                data-delete-title="Delete Book"
+                                data-delete-message='Are you sure you want to delete "{{ book.title }}" ({{ book.book_id }})?'
+                            >Delete</button>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="empty-message">
+                        No books found matching your filters.
+                        <a href="{% url 'add_book' %}" style="color: var(--lf-forest); font-weight: 700; text-decoration: underline;">Add a new book</a>.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <div class="pagination">
+        <span>Showing page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} ({{ page_obj.paginator.count }} books)</span>
+        <div class="pagination-links">
+            {% if page_obj.has_previous %}
+                <a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ query }}&category={{ selected_category }}&status={{ selected_status }}&sort={{ selected_sort }}">Previous</a>
+            {% endif %}
+            {% for num in page_obj.paginator.page_range %}
+                {% if num == page_obj.number %}
+                    <span class="page-link active">{{ num }}</span>
+                {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+                    <a class="page-link" href="?page={{ num }}&q={{ query }}&category={{ selected_category }}&status={{ selected_status }}&sort={{ selected_sort }}">{{ num }}</a>
+                {% endif %}
+            {% endfor %}
+            {% if page_obj.has_next %}
+                <a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ query }}&category={{ selected_category }}&status={{ selected_status }}&sort={{ selected_sort }}">Next</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</section>
+
+{% endblock %}

@@ -1,0 +1,144 @@
+{% extends "library/base.html" %}
+
+{% block title %}Members Management{% endblock %}
+{% block topbar_title %}Members Management{% endblock %}
+{% block topbar_subtitle %}Register and monitor students, faculty, and staff patrons{% endblock %}
+
+{% block content %}
+
+<section class="page-heading">
+    <div>
+        <h1>Library Members</h1>
+        <p>
+            <strong>{{ total_members }}</strong> registered ·
+            <strong>{{ active_count }}</strong> active ·
+            <strong>{{ suspended_count }}</strong> suspended
+        </p>
+    </div>
+    <div class="heading-actions">
+        <a href="{% url 'export_members_csv' %}" class="btn btn-secondary">Export CSV</a>
+        <a href="{% url 'add_member' %}" class="btn btn-primary">+ Add New Member</a>
+    </div>
+</section>
+
+<section class="card">
+    <form method="GET" class="filter-bar">
+        <input
+            type="text"
+            name="q"
+            value="{{ query }}"
+            placeholder="Search by Member ID, full name, email, phone, or department..."
+        >
+
+        <select name="type">
+            <option value="">All Member Types</option>
+            {% for val, label in member_types %}
+                <option value="{{ val }}" {% if selected_type == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+
+        <select name="status">
+            <option value="">All Status</option>
+            <option value="Active" {% if selected_status == "Active" %}selected{% endif %}>Active</option>
+            <option value="Suspended" {% if selected_status == "Suspended" %}selected{% endif %}>Suspended</option>
+        </select>
+
+        <button type="submit" class="btn btn-forest">Search</button>
+        {% if query or selected_type or selected_status %}
+            <a href="{% url 'members' %}" class="btn btn-secondary">Reset</a>
+        {% endif %}
+    </form>
+
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>Member ID</th>
+                    <th>Patron</th>
+                    <th>Role &amp; Dept</th>
+                    <th>Contact</th>
+                    <th>Active Loans</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for member in members %}
+                <tr>
+                    <td><span class="code-chip">{{ member.member_id }}</span></td>
+                    <td>
+                        <div class="member-cell">
+                            <span class="member-avatar">{{ member.initials }}</span>
+                            <div>
+                                <a href="{% url 'member_detail' member.id %}" class="book-title-link">{{ member.full_name }}</a>
+                                <div class="cell-sub">{{ member.address|truncatechars:34 }}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="badge badge-neutral">{{ member.member_type }}</span>
+                        {% if member.department %}
+                            <div class="cell-sub">{{ member.department }}</div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div>{{ member.email }}</div>
+                        <div class="cell-sub">{{ member.phone }}</div>
+                    </td>
+                    <td>
+                        <strong>{{ member.active_loans_count }}</strong>
+                        {% if member.overdue_loans_count > 0 %}
+                            <span class="badge badge-overdue" style="margin-left: 4px;">{{ member.overdue_loans_count }} late</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge badge-{{ member.status|lower }}">{{ member.status }}</span>
+                    </td>
+                    <td>
+                        <div class="action-buttons">
+                            <a href="{% url 'member_detail' member.id %}" class="btn btn-soft btn-sm">Profile</a>
+                            <a href="{% url 'edit_member' member.id %}" class="btn btn-primary btn-sm">Edit</a>
+                            <form method="POST" action="{% url 'toggle_member_status' member.id %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-secondary btn-sm">
+                                    {% if member.status == 'Active' %}Suspend{% else %}Activate{% endif %}
+                                </button>
+                            </form>
+                            <button
+                                type="button"
+                                class="btn btn-danger-soft btn-sm"
+                                data-delete-url="{% url 'delete_member' member.id %}"
+                                data-delete-title="Remove Member"
+                                data-delete-message='Remove member "{{ member.full_name }}" ({{ member.member_id }})?'
+                            >Delete</button>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="empty-message">
+                        No members found matching your search.
+                        <a href="{% url 'add_member' %}" style="color: var(--lf-forest); font-weight: 700; text-decoration: underline;">Register a member</a>.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <div class="pagination">
+        <span>Showing page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} ({{ page_obj.paginator.count }} members)</span>
+        <div class="pagination-links">
+            {% if page_obj.has_previous %}
+                <a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ query }}&type={{ selected_type }}&status={{ selected_status }}">Previous</a>
+            {% endif %}
+            {% if page_obj.has_next %}
+                <a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ query }}&type={{ selected_type }}&status={{ selected_status }}">Next</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</section>
+
+{% endblock %}

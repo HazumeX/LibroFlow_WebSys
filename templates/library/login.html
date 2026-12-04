@@ -1,0 +1,210 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LIBRO FLOW | Login</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/login.css' %}">
+</head>
+<body>
+
+    <header class="top-header">
+        <div class="brand">
+            <div class="brand-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                    <line x1="8" y1="7" x2="16" y2="7"/>
+                    <line x1="8" y1="11" x2="14" y2="11"/>
+                </svg>
+            </div>
+            <div class="brand-name">LIBRO<br>FLOW</div>
+        </div>
+
+        <div class="header-right">
+            <p>Find. Lend. Organize. Watch. — Everything your library needs,<br>all in one FLOW.</p>
+            <a href="{% url 'public_catalog' %}" class="catalog-pill-btn">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                Browse Public Catalog
+            </a>
+        </div>
+    </header>
+
+    <main class="login-section">
+        <div class="login-shell">
+
+            <div class="login-card">
+                <span class="welcome-badge">Librarian Portal</span>
+                <h1>WELCOME BACK!</h1>
+                <p class="login-subtitle">Sign in with your School ID to manage books and circulation.</p>
+
+                {% if messages %}
+                    {% for message in messages %}
+                        <p class="info-message">{{ message }}</p>
+                    {% endfor %}
+                {% endif %}
+
+                {% if error %}
+                    <p class="error-message">{{ error }}</p>
+                {% endif %}
+
+                <form method="POST">
+                    {% csrf_token %}
+
+                    <div class="input-group">
+                        <span class="input-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        </span>
+                        <input
+                            type="text"
+                            id="loginUsername"
+                            name="username"
+                            value="{{ entered_username }}"
+                            placeholder="Enter your School ID or Username"
+                            autocomplete="username"
+                            required
+                        >
+                    </div>
+
+                    <div class="input-group">
+                        <span class="input-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        </span>
+                        <input
+                            type="password"
+                            id="loginPassword"
+                            name="password"
+                            placeholder="Enter your Password"
+                            autocomplete="current-password"
+                            required
+                        >
+                        <button type="button" class="toggle-pass-btn" id="togglePassword" aria-label="Show or hide password">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                    </div>
+
+                    <div class="login-options">
+                        <label>
+                            <input type="checkbox" name="remember">
+                            REMEMBER ME
+                        </label>
+                        <a href="#" id="openForgotModal">FORGOT PASSWORD?</a>
+                    </div>
+
+                    <button type="submit" class="login-button">LOG IN</button>
+                </form>
+
+                <div class="demo-box">
+                    <div class="demo-box-title">
+                        <span>Quick Demo Accounts</span>
+                        <span style="font-weight: 500; color: #64786b;">Click to autofill</span>
+                    </div>
+                    <div class="demo-buttons">
+                        <button type="button" class="demo-fill-btn" data-user="LIB-2026-001" data-pass="libroflow123">
+                            Librarian (LIB-2026-001)
+                        </button>
+                        <button type="button" class="demo-fill-btn" data-user="admin" data-pass="admin123">
+                            Admin (admin)
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="building-panel">
+                <svg class="building-pattern" viewBox="0 0 420 500" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+                    <path d="M0 440 L420 440 M0 370 L420 370 M0 300 L420 300 M0 230 L420 230 M0 160 L420 160" stroke="white" stroke-width="1"/>
+                    <path d="M70 0 L70 500 M140 0 L140 500 M210 0 L210 500 M280 0 L280 500 M350 0 L350 500" stroke="white" stroke-width="1"/>
+                </svg>
+
+                <div class="panel-badge">
+                    <span class="panel-live-dot"></span>
+                    Academic Library System · Live
+                </div>
+
+                <div class="panel-illustration" aria-hidden="true">
+                    <svg viewBox="0 0 280 185" width="250" height="165" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <!-- Library Architecture Facade -->
+                        <polygon points="140,18 28,68 252,68" fill="rgba(255,255,255,0.16)" stroke="#bbf7d0" stroke-width="2"/>
+                        <rect x="38" y="68" width="204" height="12" rx="2" fill="rgba(255,255,255,0.22)"/>
+                        <!-- Columns -->
+                        <rect x="52" y="80" width="18" height="72" rx="2" fill="rgba(255,255,255,0.2)"/>
+                        <rect x="98" y="80" width="18" height="72" rx="2" fill="rgba(255,255,255,0.2)"/>
+                        <rect x="164" y="80" width="18" height="72" rx="2" fill="rgba(255,255,255,0.2)"/>
+                        <rect x="210" y="80" width="18" height="72" rx="2" fill="rgba(255,255,255,0.2)"/>
+                        <!-- Center Arch & Open Book -->
+                        <path d="M124 152 V108 A16 16 0 0 1 156 108 V152 Z" fill="rgba(187,247,208,0.28)" stroke="#bbf7d0" stroke-width="1.8"/>
+                        <!-- Steps -->
+                        <rect x="28" y="152" width="224" height="10" rx="2" fill="rgba(255,255,255,0.26)"/>
+                        <rect x="18" y="162" width="244" height="10" rx="2" fill="rgba(255,255,255,0.16)"/>
+                    </svg>
+                </div>
+
+                <div class="image-overlay">
+                    <span>LIBRO FLOW</span>
+                    <p>Your library, organized in one seamless flow — catalog, patrons, lending, and analytics.</p>
+                    <div class="panel-stats">
+                        <div class="panel-stat">
+                            <strong>{{ catalog_stats.books }}</strong>
+                            <small>Catalog Titles</small>
+                        </div>
+                        <div class="panel-stat">
+                            <strong>{{ catalog_stats.copies }}</strong>
+                            <small>Ready Copies</small>
+                        </div>
+                        <div class="panel-stat">
+                            <strong>{{ catalog_stats.categories }}</strong>
+                            <small>Sections</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Forgot Password Modal -->
+    <div class="modal-overlay" id="forgotModal">
+        <div class="modal-card">
+            <h3>Password Recovery</h3>
+            <p>
+                For librarian and staff account security, password resets are handled by the Head Librarian or System Administrator.
+                You can also sign in using the demo credentials below the form to explore the full system.
+            </p>
+            <button type="button" id="closeForgotModal">Got it</button>
+        </div>
+    </div>
+
+    <script>
+        const passInput = document.getElementById('loginPassword');
+        const toggleBtn = document.getElementById('togglePassword');
+        if (toggleBtn && passInput) {
+            toggleBtn.addEventListener('click', () => {
+                passInput.type = passInput.type === 'password' ? 'text' : 'password';
+            });
+        }
+
+        document.querySelectorAll('.demo-fill-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                document.getElementById('loginUsername').value = btn.dataset.user;
+                document.getElementById('loginPassword').value = btn.dataset.pass;
+            });
+        });
+
+        const forgotModal = document.getElementById('forgotModal');
+        document.getElementById('openForgotModal')?.addEventListener('click', (e) => {
+            e.preventDefault();
+            forgotModal.classList.add('open');
+        });
+        document.getElementById('closeForgotModal')?.addEventListener('click', () => {
+            forgotModal.classList.remove('open');
+        });
+        forgotModal?.addEventListener('click', (e) => {
+            if (e.target === forgotModal) forgotModal.classList.remove('open');
+        });
+    </script>
+</body>
+</html>
